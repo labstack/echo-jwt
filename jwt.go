@@ -217,7 +217,7 @@ func (config Config) ToMiddleware() (echo.MiddlewareFunc, error) {
 		return nil, ceErr
 	}
 	if len(config.TokenLookupFuncs) > 0 {
-		extractors = append(config.TokenLookupFuncs, extractors...)
+		extractors = append(append([]middleware.ValuesExtractor{}, config.TokenLookupFuncs...), extractors...)
 	}
 
 	return func(next echo.HandlerFunc) echo.HandlerFunc {

@@ -443,6 +443,25 @@ func TestConfig_skipper(t *testing.T) {
 	assert.True(t, isCalled)
 }
 
+func TestConfig_TokenLookupFuncsSliceIsNotModified(t *testing.T) {
+	noToken := func(c *echo.Context) ([]string, middleware.ExtractorSource, error) {
+		return nil, middleware.ExtractorSourceHeader, errors.New("no token")
+	}
+	funcs := make([]middleware.ValuesExtractor, 1, 2) // spare capacity
+	funcs[0] = noToken
+
+	queryMw := WithConfig(Config{SigningKey: []byte("secret"), TokenLookup: "query:token", TokenLookupFuncs: funcs})
+	_ = WithConfig(Config{SigningKey: []byte("secret"), TokenLookup: "cookie:token", TokenLookupFuncs: funcs})
+
+	e := echo.New()
+	req := httptest.NewRequest(http.MethodGet, "/?token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWV9.TJVA95OrM7E2cBab30RMHrHDcEfxjoYZgeFONFh7HgQ", nil)
+	c := e.NewContext(req, httptest.NewRecorder())
+
+	err := queryMw(func(c *echo.Context) error { return c.NoContent(http.StatusOK) })(c)
+
+	assert.NoError(t, err)
+}
+
 func TestConfig_BeforeFunc(t *testing.T) {
 	e := echo.New()
 	e.GET("/", func(c *echo.Context) error {
