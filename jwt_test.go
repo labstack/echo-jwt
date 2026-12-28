@@ -846,6 +846,16 @@ func TestWithConfig_panic(t *testing.T) {
 	)
 }
 
+func TestConfig_TokenLookupWithoutExtractors(t *testing.T) {
+	mw, err := Config{
+		SigningKey:  []byte("secret"),
+		TokenLookup: "headers:Authorization:Bearer ",
+	}.ToMiddleware()
+
+	assert.EqualError(t, err, "jwt middleware could not create extractors from TokenLookup string")
+	assert.Nil(t, mw)
+}
+
 func TestDataRacesOnParallelExecution(t *testing.T) {
 	var testCases = []struct {
 		name       string

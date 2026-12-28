@@ -219,6 +219,9 @@ func (config Config) ToMiddleware() (echo.MiddlewareFunc, error) {
 	if len(config.TokenLookupFuncs) > 0 {
 		extractors = append(config.TokenLookupFuncs, extractors...)
 	}
+	if len(extractors) == 0 {
+		return nil, errors.New("jwt middleware could not create extractors from TokenLookup string")
+	}
 
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
