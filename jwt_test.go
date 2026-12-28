@@ -846,6 +846,36 @@ func TestWithConfig_panic(t *testing.T) {
 	)
 }
 
+func TestConfig_TokenLookupUnknownSource(t *testing.T) {
+	var testCases = []struct {
+		name        string
+		givenLookup string
+		expectError string
+	}{
+		{
+			name:        "only source is unknown",
+			givenLookup: "headers:Authorization:Bearer ",
+			expectError: `jwt middleware found unknown source "headers" in TokenLookup string: "headers:Authorization:Bearer "`,
+		},
+		{
+			name:        "one of multiple sources is unknown",
+			givenLookup: "query:jwt,cookei:jwt",
+			expectError: `jwt middleware found unknown source "cookei" in TokenLookup string: "query:jwt,cookei:jwt"`,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			mw, err := Config{
+				SigningKey:  []byte("secret"),
+				TokenLookup: tc.givenLookup,
+			}.ToMiddleware()
+
+			assert.EqualError(t, err, tc.expectError)
+			assert.Nil(t, mw)
+		})
+	}
+}
+
 func TestDataRacesOnParallelExecution(t *testing.T) {
 	var testCases = []struct {
 		name       string

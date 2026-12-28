@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/labstack/echo/v5"
@@ -215,6 +216,16 @@ func (config Config) ToMiddleware() (echo.MiddlewareFunc, error) {
 	extractors, ceErr := middleware.CreateExtractors(config.TokenLookup, 1)
 	if ceErr != nil {
 		return nil, ceErr
+	}
+	// CreateExtractors silently skips sources it does not know, so reject them here
+	if config.TokenLookup != "" {
+		for _, lookup := range strings.Split(config.TokenLookup, ",") {
+			switch source, _, _ := strings.Cut(lookup, ":"); source {
+			case "query", "param", "cookie", "form", "header":
+			default:
+				return nil, fmt.Errorf("jwt middleware found unknown source %q in TokenLookup string: %q", source, config.TokenLookup)
+			}
+		}
 	}
 	if len(config.TokenLookupFuncs) > 0 {
 		extractors = append(config.TokenLookupFuncs, extractors...)
