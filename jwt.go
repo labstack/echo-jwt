@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/labstack/echo/v5"
@@ -108,6 +109,9 @@ type Config struct {
 	// Claims are extendable claims data defining token content. Used by default ParseTokenFunc implementation.
 	// Not used if custom ParseTokenFunc is set.
 	// Optional. Defaults to function returning jwt.MapClaims
+	//
+	// Except for jwt.MapClaims, the returned value must be a pointer (for example `new(MyClaims)`), otherwise the
+	// token claims can not be decoded into it.
 	NewClaimsFunc func(c *echo.Context) jwt.Claims
 }
 
@@ -302,8 +306,12 @@ func (config Config) defaultKeyFunc(token *jwt.Token) (interface{}, error) {
 //
 // error returns TokenError.
 func (config Config) defaultParseTokenFunc(c *echo.Context, auth string) (interface{}, error) {
-	token, err := jwt.ParseWithClaims(auth, config.NewClaimsFunc(c), config.KeyFunc)
+	claims := config.NewClaimsFunc(c)
+	token, err := jwt.ParseWithClaims(auth, claims, config.KeyFunc)
 	if err != nil {
+		if _, isMap := claims.(jwt.MapClaims); !isMap && reflect.ValueOf(claims).Kind() != reflect.Pointer {
+			err = fmt.Errorf("NewClaimsFunc must return a pointer, got %T: %w", claims, err)
+		}
 		return nil, &TokenError{Token: token, Err: err}
 	}
 	if !token.Valid {

@@ -898,3 +898,25 @@ func TestDataRacesOnParallelExecution(t *testing.T) {
 		})
 	}
 }
+
+func TestConfig_NewClaimsFuncReturningValue(t *testing.T) {
+	e := echo.New()
+	config := Config{
+		SigningKey: []byte("secret"),
+		NewClaimsFunc: func(c *echo.Context) jwt.Claims {
+			return jwtCustomClaims{}
+		},
+		ErrorHandler: func(c *echo.Context, err error) error {
+			return err
+		},
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set(echo.HeaderAuthorization, "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWV9.TJVA95OrM7E2cBab30RMHrHDcEfxjoYZgeFONFh7HgQ")
+	c := e.NewContext(req, httptest.NewRecorder())
+
+	err := WithConfig(config)(func(c *echo.Context) error { return c.NoContent(http.StatusOK) })(c)
+
+	assert.ErrorContains(t, err, "NewClaimsFunc must return a pointer, got echojwt.jwtCustomClaims")
+	assert.ErrorIs(t, err, jwt.ErrTokenMalformed)
+}
